@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := build
 IMAGE = dep-ml-products
 # The training data isn't in this repo (see README). Set GITHUB_TOKEN if the source repo is private.
-TRAINING_DATA_URL = https://raw.githubusercontent.com/nicholasmetherall/minerals-model/refs/heads/main/training_data/mred-tdata.geojson
+TRAINING_DATA_URL = https://raw.githubusercontent.com/nicholasmetherall/minerals-model/152ba8d85b9303a0d8090b281ad1f7ddec768dbc/mred_tdata_33.geojson
 
 build:
 	docker build --platform linux/amd64 --tag $(IMAGE) .
