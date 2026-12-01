@@ -15,7 +15,6 @@ resources such as quarries. A random forest classifies every 10 m pixel of each 
 | 8 | quarry |
 
 The approach (tile grid, antimeridian handling, outputs) follows [auspatious/ldn-lulc](https://github.com/auspatious/ldn-lulc).
-The full spec is [docs/prd/fiji-landcover-0-0-2.md](docs/prd/fiji-landcover-0-0-2.md).
 
 ## Outputs
 

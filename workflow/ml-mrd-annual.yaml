@@ -23,7 +23,7 @@ spec:
   arguments:
     parameters:
       - name: version
-        value: "0-0-2" # pyproject.toml's version with dashes: the image tag, output version and model version
+        value: "0-0-3" # pyproject.toml's version with dashes: the image tag, output version and model version
       - name: years
         value: "2017-2024" # "2022", "2017-2024" or "2017,2020". S1 geomad has no 2025 yet.
       - name: image-name
