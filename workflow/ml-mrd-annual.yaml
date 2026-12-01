@@ -80,7 +80,7 @@ spec:
       container:
         image: "ghcr.io/digitalearthpacific/{{workflow.parameters.image-name}}:{{workflow.parameters.version}}"
         imagePullPolicy: IfNotPresent
-        # Unmeasured estimate (~20-24 GB in use at 8 threads): re-set from a measured single-tile run (NFR3).
+        # TODO: Tune resources. Unmeasured estimate (~20-24 GB in use at 8 threads): re-set from a measured single-tile run.
         resources:
           requests:
             memory: 32Gi
