@@ -11,21 +11,27 @@ training-data:
 	curl -fsSL $(if $(GITHUB_TOKEN),-H "Authorization: Bearer $(GITHUB_TOKEN)") -o data/mred-tdata.geojson $(TRAINING_DATA_URL)
 
 # Prerequisites the training data
+# TODO: Training is now 2022 and 2025
 train: data/mred-tdata.geojson
 	uv run mrd train --year 2022
+	uv run mrd train --year 2025
 
+# TODO: Training is now 2022 and 2025
 print-tasks:
-	uv run mrd print-tasks --years 2022
+	uv run mrd print-tasks --years 2022,2025
 
+# TODO: now 2022 and 2025
 run:
 	docker run --platform linux/amd64 --rm \
 		-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN \
 		$(IMAGE) \
 		mrd run --tile-id 64,20 --year 2022 --overwrite
 
+# TODO: now 2022 and 2025
 test-run:
 	uv run mrd run --tile-id 64,20 --year 2022 --no-overwrite --model-path "data/models/0-0-3/model.joblib" --image-tag v0-0-3
 
+# TODO: now 2022 and 2025
 # Classify every task locally, one tile at a time (each uses all cores and ~20 GB), skipping finished tiles.
 # make run-all YEARS=2017-2024
 YEARS ?= 2022

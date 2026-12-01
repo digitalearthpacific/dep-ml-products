@@ -118,6 +118,7 @@ def upload(local_dir: Path, version: str) -> None:
         logger.info(f"Uploaded s3://{OUTPUT_BUCKET}/{key}")
 
 
+# TODO: now 2022 and 2025
 def train(
     year: int = 2022,
     version: str = VERSION,

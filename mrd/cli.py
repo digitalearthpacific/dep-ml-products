@@ -17,6 +17,7 @@ def main() -> None:
     logging.getLogger("mrd").setLevel(logging.INFO)
 
 
+# TODO: now 2022 and 2025
 @app.command()
 def train(
     year: int = typer.Option(2022, help="Year of imagery to sample at the training points."),
