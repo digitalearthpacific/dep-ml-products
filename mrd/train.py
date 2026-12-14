@@ -30,62 +30,66 @@ MODELS_DIR = Path("data/models")
 FEATURES_DIR = Path("data/features")
 
 CLASS_COLUMN = "lulc_code"
+# Each point is labelled for one year, and is sampled from that year's imagery.
+YEAR_COLUMN = "year"
 # Small chunks so only the chunks containing points are read. Values don't depend on chunk size: S2 and S1 load on
 # their native grid and the DEM is reprojected with nearest resampling.
 TRAINING_CHUNKS = {"x": 512, "y": 512}
 # FR5. n_jobs isn't a hyperparameter: it's passed separately and cleared before saving, so classification's
 # per-block predict_proba doesn't start its own threads inside dask.
 HYPERPARAMETERS = {"n_estimators": 500, "class_weight": "balanced", "oob_score": True, "random_state": 42}
-TABLE_COLUMNS = [CLASS_COLUMN, *FEATURES]
+TABLE_COLUMNS = [CLASS_COLUMN, YEAR_COLUMN, *FEATURES]
 
 
 def read_points(path: Path) -> tuple[gpd.GeoDataFrame, int]:
-    """Training points in EPSG:3832, and the number dropped for null or empty geometry.
+    """Training points in EPSG:3832, with their class and year, and the number dropped for null or empty geometry.
 
     Raises:
         ValueError: If a class code isn't in CLASSES.
     """
-    points = gpd.read_file(path, columns=[CLASS_COLUMN])
+    points = gpd.read_file(path, columns=[CLASS_COLUMN, YEAR_COLUMN])
     has_geometry = points.geometry.notna() & ~points.geometry.is_empty
     points = points[has_geometry].to_crs(PACIFIC_GRID_10.crs)
     points[CLASS_COLUMN] = points[CLASS_COLUMN].astype(int)
+    points[YEAR_COLUMN] = points[YEAR_COLUMN].astype(int)
     unknown = set(points[CLASS_COLUMN]) - set(CLASSES)
     if unknown:
         raise ValueError(f"Unknown class codes in {path}: {sorted(unknown)}")
     return points, int((~has_geometry).sum())
 
 
-def build_table(points: gpd.GeoDataFrame, year: int, version: str = VERSION) -> tuple[pd.DataFrame, int]:
-    """Features at every point, loading the Fiji tiles (fiji_tiles) that contain points, and the number of points
-    that couldn't be sampled.
+def build_table(points: gpd.GeoDataFrame, version: str = VERSION) -> tuple[pd.DataFrame, int]:
+    """Features at every point from its year's imagery, loading the Fiji tiles (fiji_tiles) that contain points, and
+    the number of points that couldn't be sampled.
 
     Points outside the Fiji tiles, in a tile without S2 or S1 data, or exactly on a tile edge, aren't sampled. The
     table keeps points with NaN features; see drop_unobserved.
     """
     tables = []
     tiles = fiji_tiles()
-    for i, tile in enumerate(tiles, 1):
-        logger.info(f"Tile {i}/{len(tiles)}: {tile}")
-        # Indexed by the points' index, with the class, so cached rows match the points they came from.
-        cache = FEATURES_DIR / f"features_{version}_{tile.replace(',', '_')}_{year}.csv"
-        if cache.exists():
-            tables.append(pd.read_csv(cache, index_col=0))
-            logger.info(f"    Loaded cached features from {cache}")
-            continue
-        geobox = PACIFIC_GRID_10.tile_geobox(tile_index(tile))
-        tile_points = points[points.within(geobox.extent.geom)]
-        if tile_points.empty:
-            continue
-        try:
-            ds = load_data(geobox, year, TRAINING_CHUNKS)
-        except NoDataError as e:
-            logger.warning(f"Skipping {len(tile_points)} points in tile {tile}: {e}")
-            continue
-        features = sample_points(ds, tile_points).assign(**{CLASS_COLUMN: tile_points[CLASS_COLUMN]})
-        logger.info(f"    Sampled {len(features)} of {len(tile_points)} points")
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        features.to_csv(cache)
-        tables.append(features)
+    for year, year_points in points.groupby(YEAR_COLUMN):
+        for i, tile in enumerate(tiles, 1):
+            logger.info(f"{year} tile {i}/{len(tiles)}: {tile}")
+            # Indexed by the points' index, with the class and year, so cached rows match the points they came from.
+            cache = FEATURES_DIR / f"features_{version}_{tile.replace(',', '_')}_{year}.csv"
+            if cache.exists():
+                tables.append(pd.read_csv(cache, index_col=0))
+                logger.info(f"    Loaded cached features from {cache}")
+                continue
+            geobox = PACIFIC_GRID_10.tile_geobox(tile_index(tile))
+            tile_points = year_points[year_points.within(geobox.extent.geom)]
+            if tile_points.empty:
+                continue
+            try:
+                ds = load_data(geobox, year, TRAINING_CHUNKS)
+            except NoDataError as e:
+                logger.warning(f"Skipping {len(tile_points)} points in tile {tile}, {year}: {e}")
+                continue
+            features = sample_points(ds, tile_points).assign(**tile_points[[CLASS_COLUMN, YEAR_COLUMN]])
+            logger.info(f"    Sampled {len(features)} of {len(tile_points)} points")
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            features.to_csv(cache)
+            tables.append(features)
     table = pd.concat(tables).sort_index()[TABLE_COLUMNS] if tables else pd.DataFrame(columns=TABLE_COLUMNS)
     not_sampled = len(points) - len(table)
     # Same as predict: sklearn rejects inf.
@@ -119,7 +123,6 @@ def upload(local_dir: Path, version: str) -> None:
 
 
 def train(
-    year: int = 2022,
     version: str = VERSION,
     training_data: Path = TRAINING_DATA,
     upload_model: bool = True,
@@ -138,7 +141,7 @@ def train(
             raise FileExistsError(f"Already published (use --overwrite to replace): {existing}")
 
     points, null_geometry = read_points(training_data)
-    raw, not_sampled = build_table(points, year, version)
+    raw, not_sampled = build_table(points, version)
     table = drop_unobserved(raw)
     counts = {
         "input": len(points) + null_geometry,
@@ -146,6 +149,7 @@ def train(
         "not_sampled": not_sampled,
         "no_s2": len(raw) - len(table),
         "used": len(table),
+        "used_per_year": {int(y): int(n) for y, n in table[YEAR_COLUMN].value_counts().sort_index().items()},
     }
     logger.info(f"Training points: {counts}")
     missing = set(CLASSES) - set(table[CLASS_COLUMN])

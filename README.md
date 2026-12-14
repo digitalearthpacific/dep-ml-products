@@ -15,7 +15,6 @@ resources such as quarries. A random forest classifies every 10 m pixel of each 
 | 8 | quarry |
 
 The approach (tile grid, antimeridian handling, outputs) follows [auspatious/ldn-lulc](https://github.com/auspatious/ldn-lulc).
-The full spec is [docs/prd/fiji-landcover-0-0-2.md](docs/prd/fiji-landcover-0-0-2.md).
 
 ## Outputs
 
@@ -58,7 +57,9 @@ export AWS_PROFILE=dep-staging-admin
 
 ## Train
 
-The model is trained once, by hand, on `data/mred-tdata.geojson` (2022 labels and imagery).
+The model is trained once, by hand, on `data/mred-tdata.geojson`. Each point has a `year` (2022 or 2025 so far) and
+is sampled from that year's imagery, so points from every year train one model. 2025 has no Sentinel-1 yet, so its
+points train with NaN S1 features, the same as classifying 2025.
 
 **Limitation: the training data isn't in this repository.** The labelled points are kept out of this public repo.
 They live in [nicholasmetherall/minerals-model](https://github.com/nicholasmetherall/minerals-model), so you need
@@ -71,8 +72,8 @@ sampled features stay local, in `data/features/` (git-ignored).
 
 
 ```bash
-uv run mrd train --year 2022 --no-upload   # local only: data/models/<version>/
-uv run mrd train --year 2022               # also publishes to s3://dep-public-staging/dep_s2s1_mrd/models/<version>/
+uv run mrd train --no-upload   # local only: data/models/<version>/
+uv run mrd train               # also publishes to s3://dep-public-staging/dep_s2s1_mrd/models/<version>/
 ```
 
 Run it from the repo root. Publishing refuses to replace a model already published for that version unless you pass
