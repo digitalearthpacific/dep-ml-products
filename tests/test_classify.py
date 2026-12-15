@@ -25,6 +25,7 @@ def test_paths_and_urls():
     assert path.stac_path("66,20") == "dep_s2s1_mrd/0-0-2/066/020/2022/dep_s2s1_mrd_066_020_2022.stac-item.json"
     assert path.path("66,20", "class") == "dep_s2s1_mrd/0-0-2/066/020/2022/dep_s2s1_mrd_066_020_2022_class.tif"
     assert model_url(VERSION) == MODEL_URL
+    assert collection_url_root("dep-public-data") == "https://stac.digitalearthpacific.org/collections"
     assert collection_url_root("dep-public-prod") == "https://stac.digitalearthpacific.org/collections"
     assert collection_url_root("dep-public-staging") == "https://stac.staging.digitalearthpacific.io/collections"
 
