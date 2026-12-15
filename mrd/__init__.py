@@ -52,6 +52,6 @@ MODEL_URL = model_url(VERSION)
 
 def collection_url_root(bucket: str) -> str:
     """The STAC collections endpoint that output items in a bucket belong to."""
-    if bucket == "dep-public-prod":
+    if bucket in ("dep-public-data", "dep-public-prod"):
         return "https://stac.digitalearthpacific.org/collections"
     return "https://stac.staging.digitalearthpacific.io/collections"
